@@ -1,7 +1,13 @@
 package com.bymation
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.os.PowerManager
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -18,8 +24,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowBuild
 
 /**
  * Rendert die wichtigsten Bildschirme als PNG (build/outputs/roborazzi),
@@ -37,6 +45,7 @@ class ScreenshotTest {
     private val app: ByMationApp get() = ApplicationProvider.getApplicationContext()
 
     private fun seed(dark: Boolean, withData: Boolean = true) {
+        backgroundReady(true)
         app.settings.update { it.copy(theme = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, animatedBackground = false) }
         if (!withData) return
         val wanted = listOf(
@@ -80,6 +89,29 @@ class ScreenshotTest {
                 detail = "✕ Dieses Gerät hat keine Taschenlampe",
                 success = false,
             ),
+        )
+    }
+
+    /** Hintergrund-Einstellungen wie auf einem fertig eingerichteten Gerät. */
+    private fun backgroundReady(ready: Boolean) {
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, ready)
+        shadowOf(app.packageManager).setAutoRevokeWhitelisted(ready)
+    }
+
+    /** Simuliert ein Xiaomi-Gerät mit Autostart-Seite. */
+    private fun xiaomiDevice() {
+        ShadowBuild.setManufacturer("Xiaomi")
+        ShadowBuild.setBrand("Redmi")
+        val component = ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        val appInfo = ApplicationInfo().apply { packageName = component.packageName }
+        shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = component.packageName; applicationInfo = appInfo })
+        shadowOf(app.packageManager).addOrUpdateActivity(
+            ActivityInfo().apply {
+                packageName = component.packageName
+                name = component.className
+                applicationInfo = appInfo
+                exported = true
+            },
         )
     }
 
@@ -158,6 +190,26 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Neue Automation").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         capture("09_neue_automation_dunkel")
+    }
+
+    @Test
+    fun backgroundChecklistOpenDark() {
+        seed(dark = true)
+        backgroundReady(false)
+        xiaomiDevice()
+        show(Navigator().apply { push(Screen.Settings) })
+        capture("11_immer_aktiv_offen_dunkel")
+    }
+
+    @Test
+    fun setupPromptAfterSaveDark() {
+        seed(dark = true, withData = false)
+        backgroundReady(false)
+        val template = Templates.first { it.title == "Lade-Bestätigung" }
+        show(Navigator().apply { tab = Tab.AUTOMATION; openEditor(template.build(), isNew = true) })
+        compose.onNodeWithText("Fertig").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        capture("12_hinweis_nach_speichern_dunkel")
     }
 
     @Test

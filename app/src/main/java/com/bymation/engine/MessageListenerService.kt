@@ -1,13 +1,18 @@
 package com.bymation.engine
 
 import android.app.Notification
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.bymation.ByMationApp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Liest eingehende Messenger-Mitteilungen (WhatsApp, Telegram, Signal, Google Messages …)
@@ -20,14 +25,30 @@ class MessageListenerService : NotificationListenerService() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?) = size > 200
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName == packageName) return
-        val app = application as? ByMationApp ?: return
-        if (!app.engine.wantsNotificationsFrom(sbn.packageName)) return
+    override fun onListenerConnected() {
+        _connected.value = true
+        (application as? ByMationApp)?.resync()
+    }
 
+    override fun onListenerDisconnected() {
+        _connected.value = false
+        (application as? ByMationApp)?.resync()
+        // Hat Android die Verbindung getrennt, obwohl der Zugriff erlaubt ist: neu verbinden lassen.
+        Companion.requestRebind(this)
+    }
+
+    override fun onDestroy() {
+        _connected.value = false
+        super.onDestroy()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        // Billigste Prüfungen zuerst: Die meisten Mitteilungen sind für ByMation uninteressant.
+        if (sbn.isOngoing || sbn.packageName == packageName) return
         val notification = sbn.notification ?: return
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        if (sbn.isOngoing) return
+        val app = application as? ByMationApp ?: return
+        if (!app.engine.wantsNotificationsFrom(sbn.packageName)) return
 
         val parsed = NotificationParser.parse(this, sbn) ?: return
         val dedupeKey = "${sbn.key}|${parsed.messageTime}|${parsed.message.text}"
@@ -44,6 +65,48 @@ class MessageListenerService : NotificationListenerService() {
             onDismiss = { runCatching { cancelNotification(key) } },
         )
         app.engine.onMessage(parsed.message, channel)
+    }
+
+    companion object {
+        private val _connected = MutableStateFlow(false)
+
+        /** Ob Android den Mitteilungszugriff gerade verbunden hat. */
+        val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+        private fun component(context: Context) = ComponentName(context, MessageListenerService::class.java)
+
+        /** Bittet Android, den Mitteilungszugriff neu zu verbinden (offizieller Weg). */
+        fun requestRebind(context: Context) {
+            if (!Permissions.listenerEnabled(context)) return
+            runCatching { NotificationListenerService.requestRebind(component(context)) }
+        }
+
+        /**
+         * Letztes Mittel, wenn ein Hersteller-System die Verbindung hängen lässt: Dienst kurz
+         * aus- und wieder einschalten. Android verbindet ihn daraufhin neu.
+         */
+        fun forceRebind(context: Context) {
+            if (!Permissions.listenerEnabled(context)) return
+            val pm = context.packageManager
+            try {
+                pm.setComponentEnabledSetting(component(context), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            } catch (e: Exception) {
+                Log.w("ByMation", "Mitteilungszugriff konnte nicht neu verbunden werden", e)
+            } finally {
+                ensureEnabled(context)
+            }
+        }
+
+        /** Stellt sicher, dass der Dienst nicht ausgeschaltet bleibt (z. B. nach einem Absturz mitten in [forceRebind]). */
+        fun ensureEnabled(context: Context) {
+            val pm = context.packageManager
+            val component = component(context)
+            runCatching {
+                if (pm.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                    pm.setComponentEnabledSetting(component, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
+                }
+            }
+        }
     }
 }
 

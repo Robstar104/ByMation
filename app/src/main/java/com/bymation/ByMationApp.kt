@@ -7,8 +7,10 @@ import com.bymation.data.AutomationRepository
 import com.bymation.data.LogRepository
 import com.bymation.data.SettingsRepository
 import com.bymation.engine.AutomationEngine
-import com.bymation.engine.EngineService
+import com.bymation.engine.Background
+import com.bymation.engine.MessageListenerService
 import com.bymation.engine.Notifications
+import com.bymation.engine.PowerEvents
 import com.bymation.engine.Scheduler
 
 class ByMationApp : Application() {
@@ -20,6 +22,8 @@ class ByMationApp : Application() {
     lateinit var settings: SettingsRepository
         private set
     lateinit var engine: AutomationEngine
+        private set
+    lateinit var powerEvents: PowerEvents
         private set
 
     @Volatile
@@ -33,8 +37,10 @@ class ByMationApp : Application() {
         log = LogRepository(dir)
         settings = SettingsRepository(dir) { resync() }
         engine = AutomationEngine(this, automations, log, settings) { isInForeground }
+        powerEvents = PowerEvents(this) { engine }
 
         Notifications.createChannels(this)
+        MessageListenerService.ensureEnabled(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) { startedActivities++ }
             override fun onActivityStopped(activity: Activity) { startedActivities = (startedActivities - 1).coerceAtLeast(0) }
@@ -47,11 +53,13 @@ class ByMationApp : Application() {
         resync()
     }
 
-    /** Alarme und Hintergrunddienst an den aktuellen Stand der Automationen anpassen. */
+    /**
+     * Wecker, Empfänger, Dauerbetrieb und Selbstprüfung an den aktuellen Stand anpassen.
+     * Läuft bei jedem Prozessstart, nach Neustart/Update und wenn sich Automationen ändern.
+     */
     fun resync() {
-        val list = automations.all
-        val paused = settings.value.paused
-        Scheduler.sync(this, list, paused)
-        EngineService.sync(this, list, paused)
+        if (!::powerEvents.isInitialized) return
+        Scheduler.sync(this, automations.all, settings.value.paused)
+        Background.sync(this)
     }
 }

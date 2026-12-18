@@ -207,4 +207,6 @@ data class AppSettings(
     val notifyOnAutoReply: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val animatedBackground: Boolean = true,
+    /** Dauerbetrieb: stumme Mitteilung hält ByMation zusätzlich aktiv (für Geräte, die Apps aggressiv beenden). */
+    val keepAlive: Boolean = false,
 )

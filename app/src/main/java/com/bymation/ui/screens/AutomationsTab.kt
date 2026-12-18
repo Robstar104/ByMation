@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
@@ -69,9 +70,11 @@ fun AutomationsTab(contentPadding: PaddingValues) {
     val all by app.automations.automations.collectAsStateWithLifecycle()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     val permissions by rememberPermissionState()
+    val background by rememberBackgroundStatus()
     val automations = all.filter { !it.isShortcut }
     val active = automations.count { it.enabled }
     val missing = missingPermissions(automations, permissions)
+    val runsInBackground = active > 0 && !settings.paused
 
     LazyColumn(
         contentPadding = contentPadding,
@@ -82,6 +85,8 @@ fun AutomationsTab(contentPadding: PaddingValues) {
                 "Automation",
                 subtitle = when {
                     automations.isEmpty() -> "Lass dein Telefon für dich arbeiten"
+                    runsInBackground && missing.isEmpty() && background.ready ->
+                        "$active von ${automations.size} aktiv · läuft im Hintergrund"
                     else -> "$active von ${automations.size} aktiv"
                 },
             )
@@ -103,6 +108,21 @@ fun AutomationsTab(contentPadding: PaddingValues) {
                     icon = { Icon(Icons.Rounded.WarningAmber, null, tint = ByTheme.colors.warning, modifier = Modifier.size(26.dp)) },
                     title = "Noch nicht startklar",
                     text = "Es fehlt: ${missing.joinToString()}.",
+                    action = "Einrichten",
+                    onAction = { navigator.push(Screen.Settings) },
+                )
+            }
+        }
+        if (runsInBackground && missing.isEmpty() && !background.ready) {
+            item(key = "background") {
+                Banner(
+                    icon = { Icon(Icons.Rounded.AllInclusive, null, tint = ByTheme.colors.warning, modifier = Modifier.size(26.dp)) },
+                    title = "Damit ByMation immer läuft",
+                    text = if (background.openSteps == 1) {
+                        "Noch 1 Einstellung, dann musst du die App nie wieder öffnen."
+                    } else {
+                        "Noch ${background.openSteps} Einstellungen, dann musst du die App nie wieder öffnen."
+                    },
                     action = "Einrichten",
                     onAction = { navigator.push(Screen.Settings) },
                 )

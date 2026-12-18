@@ -40,8 +40,7 @@ object Permissions {
         val power = context.getSystemService(PowerManager::class.java)
         return PermissionState(
             sms = smsPermissions.all { granted(context, it) },
-            notificationAccess = NotificationManagerCompat.getEnabledListenerPackages(context)
-                .contains(context.packageName),
+            notificationAccess = listenerEnabled(context),
             postNotifications = Notifications.canPost(context),
             exactAlarms = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms(),
             contacts = granted(context, Manifest.permission.READ_CONTACTS),
@@ -49,6 +48,10 @@ object Permissions {
             batteryUnrestricted = power.isIgnoringBatteryOptimizations(context.packageName),
         )
     }
+
+    /** Ist der Mitteilungszugriff für ByMation in den Systemeinstellungen eingeschaltet? */
+    fun listenerEnabled(context: Context): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
     fun notificationAccessIntent(context: Context): Intent =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -38,8 +38,8 @@ object Notifications {
                 NotificationChannel(CHANNEL_OPEN, "Apps & Links öffnen", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Wenn eine Automation im Hintergrund eine App oder einen Link öffnen möchte"
                 },
-                NotificationChannel(CHANNEL_ENGINE, "Hintergrunddienst", NotificationManager.IMPORTANCE_MIN).apply {
-                    description = "Hält Lade- und Akku-Auslöser aktiv"
+                NotificationChannel(CHANNEL_ENGINE, "Dauerbetrieb", NotificationManager.IMPORTANCE_MIN).apply {
+                    description = "Stumme Mitteilung, solange ByMation im Dauerbetrieb läuft"
                     setShowBadge(false)
                 },
             ),
@@ -100,15 +100,16 @@ object Notifications {
         post(context, ids.incrementAndGet(), notification)
     }
 
-    fun engineNotification(context: Context, watching: Int): Notification =
+    fun engineNotification(context: Context): Notification =
         NotificationCompat.Builder(context, CHANNEL_ENGINE)
             .setSmallIcon(R.drawable.ic_stat_bolt)
             .setContentTitle("ByMation ist aktiv")
-            .setContentText(
-                if (watching == 1) "1 Automation achtet auf Laden & Akku"
-                else "$watching Automationen achten auf Laden & Akku",
-            )
+            .setContentText("Wartet still auf Nachrichten und Ereignisse")
             .setContentIntent(openAppIntent(context))
+            .setShowWhen(false)
+            .setLocalOnly(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_DEFERRED)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_MIN)

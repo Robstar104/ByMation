@@ -76,6 +76,47 @@ In Texten stehen Variablen zur Verfügung: `{name}` (Absender), `{nachricht}`, `
 - Ein globaler Pausen-Schalter hält alle Automationen an; optional erscheint nach jeder Auto-Antwort
   eine Mitteilung
 
+## Dauerhaft im Hintergrund – fast ohne Akku
+
+Einmal eingerichtet, muss man ByMation nie wieder öffnen. Die App startet nach einem Neustart oder
+Update von selbst und repariert sich bei Bedarf selbst.
+
+**Warum das kaum Akku braucht:** ByMation fragt nichts ständig ab. Es gibt keinen Timer, keinen
+Standort und keine Dauerverbindung. Android weckt die App nur, wenn wirklich etwas passiert:
+
+| Ereignis | Wie ByMation davon erfährt | Kosten im Leerlauf |
+| --- | --- | --- |
+| SMS | Systemnachricht `SMS_RECEIVED`, startet die App bei Bedarf | keine |
+| WhatsApp & Co. | Benachrichtigungszugriff, von Android selbst verbunden | keine; laufende Mitteilungen (Musik, Downloads, Navigation) werden gar nicht erst zugestellt |
+| Uhrzeit | Ein einziger Wecker für den nächsten Termin | keine |
+| Ladegerät / Akku | Empfänger nur, solange eine solche Automation eingeschaltet ist | praktisch keine |
+| Selbstprüfung | Alle ~6 Stunden, von Android mit anderen Aufgaben gebündelt | Millisekunden |
+
+Ist keine Automation eingeschaltet oder ist alles pausiert, läuft im Hintergrund gar nichts.
+
+**Selbstheilung:** Die Selbstprüfung plant Wecker neu und verbindet einen hängenden
+Benachrichtigungszugriff neu, zuerst über den offiziellen Weg und nötigenfalls mit Nachdruck. Nach
+Neustart, Update oder Zeitumstellung plant ByMation alles automatisch neu.
+
+**Einmal einrichten** (Einstellungen → „Immer aktiv“, die App zeigt offene Schritte an):
+
+1. **Akku nicht einschränken:** nimmt ByMation von der Akku-Optimierung aus, direkt per
+   Systemdialog. Ohne diese Ausnahme legt Android die App im Ruhemodus schlafen.
+2. **Nicht pausieren, wenn ungenutzt** (Android 11+): Sonst entzieht Android einer App, die
+   monatelang nicht geöffnet wurde, die Berechtigungen. Für eine App, die man nie öffnen muss,
+   ist das wichtig.
+3. **Hersteller-Einstellung:** Auf Xiaomi, Huawei, Honor, Oppo, Realme, OnePlus, Vivo, Samsung
+   und Asus öffnet ByMation direkt die passende Seite (Autostart, nie schlafende Apps …).
+4. **Extra-Schutz** (optional): Eine stumme, eingeklappte Mitteilung signalisiert Android, dass
+   ByMation gebraucht wird. Das ist nur nötig, wenn ein Hersteller die App trotzdem beendet; auf
+   solchen Geräten empfiehlt ByMation den Schutz.
+
+<p>
+  <img src="docs/screenshots/immer-aktiv-dunkel.jpg" width="220" alt="Einstellungen: Immer aktiv mit offenen Schritten">
+  <img src="docs/screenshots/einstellungen-hell.jpg" width="220" alt="Einstellungen: läuft dauerhaft im Hintergrund">
+  <img src="docs/screenshots/hinweis-nach-speichern-dunkel.jpg" width="220" alt="Hinweis nach dem ersten Speichern">
+</p>
+
 ## Berechtigungen
 
 ByMation fragt Berechtigungen erst an, wenn eine Automation sie braucht. In den Einstellungen gibt es
@@ -89,7 +130,7 @@ eine Übersicht mit direkten Sprüngen in die Systemeinstellungen.
 | Mitteilungen | Hinweise nach Auto-Antworten und für die Aktion „Mitteilung“ |
 | Wecker & Erinnerungen | Pünktliche Uhrzeit-Automationen |
 | „Nicht stören“-Zugriff | Aktion „Klingelmodus“ |
-| Akku-Optimierung ignorieren (empfohlen) | Zuverlässiger Betrieb im Hintergrund |
+| Akku-Optimierung ignorieren (empfohlen) | Dauerbetrieb im Hintergrund, siehe oben |
 
 > **Android 13 und neuer:** Wird die App nicht aus dem Play Store, sondern als APK installiert,
 > sperrt Android den Benachrichtigungszugriff (je nach Version auch die SMS-Rechte) zunächst als
@@ -137,7 +178,10 @@ app/src/main/java/com/bymation/
   Mitteilung.
 - RCS-Chats laufen nicht über `SMS_RECEIVED`; dafür im Auslöser zusätzlich „Google Messages“
   bzw. „Samsung Nachrichten“ auswählen.
-- Hersteller mit aggressivem Energiesparen (z. B. Xiaomi, Huawei) können Hintergrunddienste
-  beenden. Akku-Optimierung für ByMation ausschalten hilft.
+- Hersteller mit aggressivem Energiesparen (z. B. Xiaomi, Huawei) können Apps trotz allem
+  beenden. Dagegen helfen die Schritte unter „Immer aktiv“. Wer ByMation in der App-Übersicht
+  zwangsweise beendet („Beenden erzwingen“), stoppt die App, bis sie wieder geöffnet wird. So
+  ist Android gebaut.
+- Nach einem Neustart reagiert ByMation erst, wenn das Gerät einmal entsperrt wurde.
 - Google Play erlaubt SMS-Berechtigungen nur für bestimmte App-Kategorien. Für eine Veröffentlichung
   dort wäre eine Freigabe nötig. Als direkt installierte APK gibt es diese Einschränkung nicht.

@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Alarm
-import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
@@ -91,7 +90,7 @@ fun rememberPermissionState(): MutableState<PermissionState> {
     return state
 }
 
-private fun Context.open(intent: Intent, fallback: Intent? = null) {
+internal fun Context.open(intent: Intent, fallback: Intent? = null) {
     try {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
@@ -145,6 +144,9 @@ fun SettingsContent() {
             }
         }
 
+        SectionLabel("Immer aktiv")
+        BackgroundSection()
+
         SectionLabel("Berechtigungen")
         GlassCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
             PermissionRow(Icons.Rounded.Sms, 3, "SMS empfangen & senden", "Für Auto-Antworten per SMS", permissions.sms) {
@@ -165,13 +167,6 @@ fun SettingsContent() {
             Separator(inset = 44.dp)
             PermissionRow(Icons.Rounded.Alarm, 4, "Wecker & Erinnerungen", "Uhrzeit-Automationen minutengenau", permissions.exactAlarms) {
                 context.open(Permissions.exactAlarmIntent(context), Permissions.appDetailsIntent(context))
-            }
-            Separator(inset = 44.dp)
-            PermissionRow(
-                Icons.Rounded.BatteryChargingFull, 2, "Akku nicht einschränken",
-                "Empfohlen, damit Antworten zuverlässig rausgehen", permissions.batteryUnrestricted,
-            ) {
-                context.open(Permissions.batteryIntent(context), Permissions.appDetailsIntent(context))
             }
             Separator(inset = 44.dp)
             PermissionRow(Icons.Rounded.Contacts, 0, "Kontakte (optional)", "Namen statt Nummern bei SMS", permissions.contacts) {

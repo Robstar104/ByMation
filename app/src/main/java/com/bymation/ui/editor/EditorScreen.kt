@@ -51,7 +51,9 @@ import com.bymation.data.MessageTrigger
 import com.bymation.data.ReplyAction
 import com.bymation.data.TimeTrigger
 import com.bymation.data.Trigger
+import com.bymation.engine.Background
 import com.bymation.engine.Permissions
+import com.bymation.ui.screens.BackgroundSetupSheetContent
 import com.bymation.engine.RunSummary
 import com.bymation.ui.Describe
 import com.bymation.ui.LocalApp
@@ -334,12 +336,19 @@ fun EditorChrome(state: EditorState) {
         navigator.pop()
         toasts.show(if (state.isNew) "„${draft.name}“ erstellt" else "Gespeichert", Icons.Rounded.CheckCircle, colors.success)
 
-        // Fehlende Berechtigungen direkt nachfragen.
+        // Fehlende Berechtigungen direkt nachfragen – danach einmalig den Hintergrundbetrieb.
+        val permissions = Permissions.state(context)
+        val needsSms = trigger is MessageTrigger && trigger.sms && !permissions.sms
+        val needsListener = trigger is MessageTrigger && (trigger.anyApp || trigger.apps.isNotEmpty()) && !permissions.notificationAccess
+        if (trigger != null && draft.enabled && !needsSms && !needsListener && !permissions.batteryUnrestricted &&
+            Background.consumeSetupPrompt(context)
+        ) {
+            sheets.show { sheet -> BackgroundSetupSheetContent(sheet) }
+        }
         if (trigger is MessageTrigger && draft.enabled) {
-            val permissions = Permissions.state(context)
-            if (trigger.sms && !permissions.sms) {
+            if (needsSms) {
                 smsPermissionLauncher.launch(Permissions.smsPermissions)
-            } else if ((trigger.anyApp || trigger.apps.isNotEmpty()) && !permissions.notificationAccess) {
+            } else if (needsListener) {
                 sheets.show { sheet ->
                     SheetHeader("Zugriff auf Mitteilungen", sheet::dismiss)
                     Text(

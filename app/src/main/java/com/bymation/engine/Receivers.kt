@@ -79,9 +79,16 @@ object Contacts {
     }
 }
 
-/** Nach Neustart, App-Update oder Zeitumstellung alles neu einplanen. */
+/** Nach Neustart, App-Update oder Zeitumstellung alles neu einplanen – ohne dass man die App öffnen muss. */
 class SystemEventsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        (context.applicationContext as ByMationApp).resync()
+        val app = context.applicationContext as ByMationApp
+        app.resync()
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                Background.recordCheck(app)
+                if (!MessageListenerService.connected.value) MessageListenerService.requestRebind(app)
+            }
+        }
     }
 }
